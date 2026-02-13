@@ -1,88 +1,151 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, Pressable, Animated, StyleSheet, Vibration } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSOSStore } from '../store/useSOSStore';
+import { colors, shadows } from '../constants/theme';
+import { AlertOctagon } from 'lucide-react-native';
 
 export const SOSButton = () => {
     const { status, setStatus } = useSOSStore();
-    const [progress] = useState(new Animated.Value(0));
-    const pressTimer = useRef<NodeJS.Timeout | null>(null);
-    const isPressed = useRef(false);
+    const [isPressed, setIsPressed] = useState(false);
+    const pulseAnim = useRef(new Animated.Value(1)).current;
 
-    // 3 seconds duration for press and hold
-    const PRESS_DURATION = 3000;
+    useEffect(() => {
+        let pulseLoop: Animated.CompositeAnimation;
+        if (status === 'IDLE') {
+            pulseLoop = Animated.loop(
+                Animated.sequence([
+                    Animated.timing(pulseAnim, {
+                        toValue: 1.2,
+                        duration: 1000,
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(pulseAnim, {
+                        toValue: 1,
+                        duration: 1000,
+                        useNativeDriver: true,
+                    }),
+                ])
+            );
+            pulseLoop.start();
+        } else {
+            pulseAnim.setValue(1);
+        }
+        return () => pulseLoop?.stop();
+    }, [status]);
 
-    const startPress = () => {
-        if (status !== 'IDLE' && status !== 'ERROR') return;
-
-        isPressed.current = true;
+    const handlePressIn = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-        Animated.timing(progress, {
-            toValue: 1,
-            duration: PRESS_DURATION,
-            useNativeDriver: false,
-        }).start(({ finished }) => {
-            if (finished && isPressed.current) {
-                triggerSOS();
-            }
-        });
-    };
-
-    const cancelPress = () => {
-        if (!isPressed.current) return;
-
-        isPressed.current = false;
-        if (pressTimer.current) clearTimeout(pressTimer.current);
-
-        Animated.timing(progress, {
-            toValue: 0,
-            duration: 200,
-            useNativeDriver: false,
-        }).start();
-    };
-
-    const triggerSOS = () => {
-        isPressed.current = false;
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Vibration.vibrate([0, 500, 200, 500]); // Pattern: wait 0ms, vibrate 500ms, wait 200ms, vibrate 500ms
+        setIsPressed(true);
         setStatus('COUNTDOWN');
     };
 
-    const widthInterpolation = progress.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['0%', '100%']
-    });
+    const handlePressOut = () => {
+        setIsPressed(false);
+        if (status === 'COUNTDOWN') {
+            setStatus('IDLE');
+        }
+    };
 
     return (
-        <View className="items-center justify-center">
-            <Pressable
-                onPressIn={startPress}
-                onPressOut={cancelPress}
-                className={`w-64 h-64 rounded-full items-center justify-center shadow-2xl elevation-10 ${status === 'IDLE' || status === 'ERROR' ? 'bg-red-500' : 'bg-gray-400'
-                    }`}
-                style={({ pressed }) => [
-                    { transform: [{ scale: pressed ? 0.95 : 1 }] }
-                ]}
-                disabled={status !== 'IDLE' && status !== 'ERROR'}
-            >
-                <View className="absolute bottom-0 w-full h-full rounded-full overflow-hidden bg-red-700 opacity-30">
-                    <Animated.View
-                        style={{
-                            height: '100%',
-                            width: widthInterpolation,
-                            backgroundColor: 'rgba(255, 255, 255, 0.3)'
-                        }}
-                    />
-                </View>
+        <View style={styles.container}>
+            <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                <Pressable
+                    onPressIn={handlePressIn}
+                    onPressOut={handlePressOut}
+                    disabled={status !== 'IDLE' && status !== 'ERROR'}
+                    style={({ pressed }) => [
+                        styles.button,
+                        pressed && styles.buttonPressed,
+                    ]}
+                >
+                    <View style={styles.glow1} />
+                    <View style={styles.glow2} />
 
-                <Text className="text-white text-4xl font-bold tracking-widest">
-                    {status === 'IDLE' || status === 'ERROR' ? 'SOS' : '...'}
-                </Text>
-                <Text className="text-white text-sm mt-2 font-medium opacity-80">
-                    {status === 'IDLE' || status === 'ERROR' ? 'HOLD FOR 3 SEC' : ''}
-                </Text>
-            </Pressable>
+                    <View style={styles.buttonInner}>
+                        <AlertOctagon size={64} color="white" strokeWidth={2.5} />
+                        <Text style={styles.sosText}>SOS</Text>
+                        <Text style={styles.helpText}>HOLD FOR 3 SEC</Text>
+                    </View>
+                </Pressable>
+            </Animated.View>
+
+            {status === 'COUNTDOWN' && (
+                <View style={styles.countdownBadge}>
+                    <Text style={styles.countdownText}>⏱ Keep holding...</Text>
+                </View>
+            )}
         </View>
     );
 };
+
+const styles = StyleSheet.create({
+    container: {
+        alignItems: 'center',
+    },
+    button: {
+        width: 224,
+        height: 224,
+        borderRadius: 112,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.emergency[600],
+        position: 'relative',
+        shadowColor: colors.emergency[600],
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 24,
+        elevation: 12,
+    },
+    buttonPressed: {
+        transform: [{ scale: 0.95 }],
+    },
+    glow1: {
+        position: 'absolute',
+        width: '100%',
+        height: '100%',
+        borderRadius: 112,
+        backgroundColor: colors.emergency[600],
+        opacity: 0.1,
+        transform: [{ scale: 1.4 }],
+    },
+    glow2: {
+        position: 'absolute',
+        width: '100%',
+        height: '100%',
+        borderRadius: 112,
+        backgroundColor: colors.emergency[600],
+        opacity: 0.15,
+        transform: [{ scale: 1.2 }],
+    },
+    buttonInner: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    sosText: {
+        color: 'white',
+        fontSize: 24,
+        fontWeight: 'bold',
+        marginTop: 16,
+        letterSpacing: 2,
+    },
+    helpText: {
+        color: colors.emergency[100],
+        fontSize: 12,
+        fontWeight: '600',
+        marginTop: 4,
+    },
+    countdownBadge: {
+        marginTop: 24,
+        backgroundColor: colors.emergency[50],
+        paddingHorizontal: 24,
+        paddingVertical: 12,
+        borderRadius: 999,
+    },
+    countdownText: {
+        color: colors.emergency[700],
+        fontWeight: 'bold',
+        fontSize: 14,
+    },
+});
+

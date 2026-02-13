@@ -1,28 +1,17 @@
 import { create } from 'zustand';
 
-export type SOSState = 'IDLE' | 'COUNTDOWN' | 'SENDING' | 'CONFIRMED' | 'ERROR';
-
-interface AmbulanceData {
-    ambulanceId?: string;
-    eta?: number;
+interface SOSState {
+    status: 'IDLE' | 'COUNTDOWN' | 'SENDING' | 'CONFIRMED' | 'ERROR';
+    ambulanceData: any | null;
+    setStatus: (status: SOSState['status']) => void;
+    setAmbulanceData: (data: any) => void;
+    resetSOS: () => void;
 }
 
-interface SOSStore {
-    status: SOSState;
-    ambulanceData: AmbulanceData | null;
-    errorMessage: string;
-    setStatus: (status: SOSState) => void;
-    setAmbulanceData: (data: AmbulanceData | null) => void;
-    setErrorMessage: (msg: string) => void;
-    reset: () => void;
-}
-
-export const useSOSStore = create<SOSStore>((set) => ({
+export const useSOSStore = create<SOSState>((set) => ({
     status: 'IDLE',
     ambulanceData: null,
-    errorMessage: '',
     setStatus: (status) => set({ status }),
     setAmbulanceData: (data) => set({ ambulanceData: data }),
-    setErrorMessage: (msg) => set({ errorMessage: msg }),
-    reset: () => set({ status: 'IDLE', ambulanceData: null, errorMessage: '' }),
+    resetSOS: () => set({ status: 'IDLE', ambulanceData: null }),
 }));
