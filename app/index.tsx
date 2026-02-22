@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Alert, ScrollView, RefreshControl, SafeAreaView, Animated } from 'react-native';
+import { View, Text, Alert, ScrollView, RefreshControl, SafeAreaView, StyleSheet, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import * as SMS from 'expo-sms';
@@ -11,8 +11,10 @@ import { ActionPanel } from '../components/ActionPanel';
 import { AmbulanceTracker } from '../components/AmbulanceTracker';
 import { EmergencyMap } from '../components/EmergencyMap';
 import { QuickActions } from '../components/QuickActions';
+import { SOSButton } from '../components/SOSButton';
 import { colors, shadows } from '../constants/theme';
-import { Home, History, User, ShieldCheck, Activity, Battery, Signal, Wifi } from 'lucide-react-native';
+import { ShieldCheck, MapPin, Wifi, Battery } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function HomeScreen() {
     const { status, setStatus, setAmbulanceData } = useSOSStore();
@@ -54,7 +56,6 @@ export default function HomeScreen() {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             }
         } catch (error) {
-            // Fallback to SMS
             const isAvailable = await SMS.isAvailableAsync();
             if (isAvailable) {
                 const result = await SMS.sendSMSAsync(
@@ -63,21 +64,12 @@ export default function HomeScreen() {
                 );
                 if (result.result === 'sent') {
                     setStatus('CONFIRMED');
-                    Alert.alert(
-                        'SOS Sent via SMS',
-                        'Internet connection failed, but emergency SMS was sent successfully.',
-                        [{ text: 'OK' }]
-                    );
                 } else {
                     setStatus('ERROR');
                 }
             } else {
                 setStatus('ERROR');
-                Alert.alert(
-                    'Critical Failure',
-                    'Unable to send SOS. Please call emergency services immediately.',
-                    [{ text: 'CALL 911', onPress: () => console.log('Call 911') }]
-                );
+                Alert.alert('Critical Failure', 'Unable to send SOS.');
             }
         }
     };
@@ -97,97 +89,264 @@ export default function HomeScreen() {
     };
 
     return (
-        <SafeAreaView className="flex-1 bg-white">
+        <SafeAreaView style={styles.safeArea}>
             <StatusBar style="dark" />
 
+            {/* Premium Header */}
+            <View style={styles.header}>
+                <LinearGradient
+                    colors={['#ffffff', colors.surface[50]]}
+                    style={styles.headerGradient}
+                >
+                    <View style={styles.headerContent}>
+                        <View>
+                            <Text style={styles.appName}>SafeGuard</Text>
+                            <Text style={styles.appTagline}>Personal Safety Companion</Text>
+                        </View>
+                        <View style={styles.statusPills}>
+                            <View style={[styles.statusPill, systemStatus.gps ? styles.statusPillActive : styles.statusPillInactive]}>
+                                <View style={[styles.statusDot, { backgroundColor: systemStatus.gps ? colors.success[500] : colors.emergency[500] }]} />
+                                <Text style={[styles.statusPillText, { color: systemStatus.gps ? colors.success[700] : colors.emergency[700] }]}>
+                                    {systemStatus.gps ? 'GPS' : 'NO GPS'}
+                                </Text>
+                            </View>
+                        </View>
+                    </View>
+                </LinearGradient>
+            </View>
+
             <ScrollView
-                className="flex-1"
-                contentContainerStyle={{ paddingBottom: 60 }}
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary[500]} />
                 }
             >
-                {/* Header with glass effect */}
-                <View className="px-6 pt-3 pb-4 bg-white/80 backdrop-blur-lg border-b border-neutral-200/50">
-                    <View className="flex-row items-center justify-between">
-                        <View>
-                            <Text className="text-neutral-900 text-3xl font-bold">SafeGuard</Text>
-                            <Text className="text-neutral-500 text-sm mt-1">Emergency Response</Text>
-                        </View>
+                {/* Status Card */}
+                <StatusCard />
 
-                        {/* Compact Status Pills */}
-                        <View className="flex-row gap-2">
-                            <View
-                                className={`px-3 py-1.5 rounded-full ${systemStatus.gps ? 'bg-success-50' : 'bg-neutral-100'
-                                    }`}
-                            >
-                                <Text
-                                    className={`text-xs font-bold ${systemStatus.gps ? 'text-success-700' : 'text-neutral-500'
-                                        }`}
-                                >
-                                    {systemStatus.gps ? '📍 GPS' : '⚠️ GPS'}
-                                </Text>
-                            </View>
+                {/* SOS Section */}
+                <View style={styles.sosSection}>
+                    <SOSButton />
+
+                    {status !== 'IDLE' && (
+                        <View style={styles.actionPanelWrapper}>
+                            <ActionPanel onCancel={handleCancel} onRetry={handleSendSOS} />
                         </View>
-                    </View>
+                    )}
                 </View>
 
-                {/* Main Content */}
-                <View className="px-6 gap-8">
-                    {/* Status Card */}
-                    <StatusCard />
-
-                    {/* Hero SOS Section */}
-                    <View className="items-center">
-                        <View className="mb-6 items-center px-4">
-                            <Text className="text-neutral-900 text-xl font-bold text-center mb-2">
-                                Emergency Assistance
-                            </Text>
-                            <Text className="text-neutral-500 text-sm text-center leading-5">
-                                Hold the button for 3 seconds to alert emergency services with your location
-                            </Text>
-                        </View>
-
-                        <ActionPanel onCancel={handleCancel} onRetry={handleSendSOS} />
+                {/* Quick Actions */}
+                <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                        <Text style={styles.sectionTitle}>Quick Actions</Text>
+                        <Text style={styles.sectionSubtitle}>Emergency shortcuts</Text>
                     </View>
+                    <QuickActions />
+                </View>
 
-                    {/* Quick Actions */}
-                    <View>
-                        <Text className="text-neutral-900 text-base font-bold mb-4">Quick Actions</Text>
-                        <QuickActions />
-                    </View>
-
-                    {/* Ambulance Tracker */}
+                {/* Ambulance Tracker */}
+                {status === 'CONFIRMED' && (
                     <AmbulanceTracker />
+                )}
 
-                    {/* Location Map */}
-                    {location && (
-                        <View>
-                            <View className="flex-row items-center justify-between mb-4">
-                                <Text className="text-neutral-900 text-base font-bold">Current Location</Text>
-                                <View className="flex-row items-center gap-2">
-                                    <View
-                                        className={`w-2 h-2 rounded-full ${location ? 'bg-success-500' : 'bg-yellow-500'
-                                            }`}
-                                    />
-                                    <Text className="text-neutral-600 text-xs font-semibold">
-                                        {location ? 'Tracking Active' : 'Locating...'}
-                                    </Text>
+                {/* Location Map */}
+                {location && (
+                    <View style={styles.mapSection}>
+                        <View style={styles.mapHeader}>
+                            <View style={styles.mapHeaderLeft}>
+                                <View style={styles.mapIconContainer}>
+                                    <MapPin size={16} color={colors.primary[600]} />
                                 </View>
+                                <Text style={styles.mapTitle}>Your Location</Text>
                             </View>
-                            <EmergencyMap location={location} status={status} />
+                            <View style={styles.mapLiveBadge}>
+                                <View style={styles.liveDot} />
+                                <Text style={styles.mapLiveText}>LIVE</Text>
+                            </View>
                         </View>
-                    )}
+                        <EmergencyMap location={location} status={status} />
+                    </View>
+                )}
 
-                    {/* Error Message */}
-                    {errorMsg && (
-                        <View className="bg-emergency-50 px-5 py-4 rounded-2xl border border-emergency-200">
-                            <Text className="text-emergency-700 font-semibold text-sm">⚠️ {errorMsg}</Text>
-                        </View>
-                    )}
-                </View>
+                {/* Error Message */}
+                {errorMsg && (
+                    <View style={styles.errorBanner}>
+                        <Text style={styles.errorText}>⚠️ {errorMsg}</Text>
+                    </View>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
 }
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: colors.surface[50],
+    },
+    header: {
+        borderBottomWidth: 1,
+        borderBottomColor: colors.neutral[100],
+    },
+    headerGradient: {
+        paddingHorizontal: 24,
+        paddingTop: Platform.OS === 'android' ? 48 : 16,
+        paddingBottom: 16,
+    },
+    headerContent: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    appName: {
+        fontSize: 26,
+        fontWeight: '800',
+        color: colors.primary[900],
+        letterSpacing: -0.5,
+    },
+    appTagline: {
+        fontSize: 13,
+        color: colors.neutral[500],
+        marginTop: 2,
+        fontWeight: '500',
+    },
+    statusPills: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    statusPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 20,
+        gap: 6,
+    },
+    statusPillActive: {
+        backgroundColor: colors.success[50],
+        borderWidth: 1,
+        borderColor: colors.success[200],
+    },
+    statusPillInactive: {
+        backgroundColor: colors.emergency[50],
+        borderWidth: 1,
+        borderColor: colors.emergency[200],
+    },
+    statusDot: {
+        width: 7,
+        height: 7,
+        borderRadius: 4,
+    },
+    statusPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.5,
+    },
+    scrollView: {
+        flex: 1,
+    },
+    scrollContent: {
+        paddingHorizontal: 24,
+        paddingTop: 20,
+        paddingBottom: 110,
+        gap: 24,
+    },
+    sosSection: {
+        alignItems: 'center',
+    },
+    actionPanelWrapper: {
+        width: '100%',
+        marginTop: 16,
+    },
+    section: {
+        gap: 12,
+    },
+    sectionHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+    },
+    sectionTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: colors.neutral[900],
+        letterSpacing: -0.3,
+    },
+    sectionSubtitle: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.neutral[400],
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    mapSection: {
+        borderRadius: 20,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: colors.neutral[200],
+        backgroundColor: 'white',
+        ...shadows.md,
+    },
+    mapHeader: {
+        padding: 16,
+        backgroundColor: 'white',
+        borderBottomWidth: 1,
+        borderBottomColor: colors.neutral[100],
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    mapHeaderLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    mapIconContainer: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        backgroundColor: colors.primary[50],
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    mapTitle: {
+        fontWeight: '700',
+        color: colors.neutral[800],
+        fontSize: 15,
+    },
+    mapLiveBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.success[50],
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 12,
+        gap: 5,
+    },
+    liveDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: colors.success[500],
+    },
+    mapLiveText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: colors.success[700],
+        letterSpacing: 0.5,
+    },
+    errorBanner: {
+        backgroundColor: colors.emergency[50],
+        padding: 16,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: colors.emergency[200],
+    },
+    errorText: {
+        color: colors.emergency[700],
+        fontWeight: '600',
+        fontSize: 14,
+    },
+});
